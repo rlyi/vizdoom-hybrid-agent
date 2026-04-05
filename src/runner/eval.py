@@ -14,7 +14,7 @@ def run_eval(config_path: str = "configs/default.yaml") -> None:
     eval_cfg = cfg.get("eval", {})
     train_cfg = cfg.get("train", {})
 
-    seed   = train_cfg.get("seed", 42)
+    seed    = train_cfg.get("seed", 42)
     n_stack = train_cfg.get("n_stack", 4)
     render  = eval_cfg.get("render", False)
 
@@ -34,35 +34,38 @@ def run_eval(config_path: str = "configs/default.yaml") -> None:
     obs = agent.env.reset()
     ep = 0
     total_reward = 0.0
+    episode_kills = 0
     step = 0
     logger.begin_episode(ep)
 
     while ep < n_episodes:
         action, _ = agent.predict(obs, deterministic=True)
         obs, reward, done, info = agent.env.step(action)
-        # VecEnv returns arrays; reward/done are arrays of length n_envs=1
+
         total_reward += float(reward[0])
         step += 1
 
+        # Accumulate kills every step — kill_this_step is available mid-episode
+        if info and len(info) > 0:
+            episode_kills += int(info[0].get("kill_this_step", 0))
+
         if done[0]:
-            # VecEnv resets immediately on done — final game vars are lost.
-            # For basic scenario: kill reward is +101, so reward > 50 = kill.
-            kills = 1 if total_reward > 50 else 0
             logger.end_episode(
                 total_reward=total_reward,
-                kills=kills,
+                kills=episode_kills,
                 survival_steps=step,
                 llm_calls=0,
                 llm_latency=0.0,
             )
             all_rewards.append(total_reward)
-            all_kills.append(kills)
+            all_kills.append(episode_kills)
             all_steps.append(step)
             print(f"[eval] ep={ep:3d}  reward={total_reward:8.2f}  "
-                  f"kills={kills}  steps={step}")
+                  f"kills={episode_kills}  steps={step}")
 
             ep += 1
             total_reward = 0.0
+            episode_kills = 0
             step = 0
             if ep < n_episodes:
                 logger.begin_episode(ep)
