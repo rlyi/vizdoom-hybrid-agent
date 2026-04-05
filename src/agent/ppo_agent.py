@@ -71,10 +71,11 @@ class PPOAgent:
         total_timesteps: int = 200_000,
         save_path: str = "models/ppo_vizdoom",
     ) -> None:
+        name_prefix = Path(save_path).stem  # e.g. ppo_basic, ppo_defend_the_center
         checkpoint_cb = CheckpointCallback(
             save_freq=10_000,
             save_path="models/checkpoints/",
-            name_prefix="ppo_vizdoom",
+            name_prefix=name_prefix,
         )
         self.model.learn(
             total_timesteps=total_timesteps,
